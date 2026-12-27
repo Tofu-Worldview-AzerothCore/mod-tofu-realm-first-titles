@@ -71,7 +71,7 @@ std::array<RealmFirstTitleReward, 43> constexpr RealmFirstTitleRewards =
 
     // The realm-first Lich King achievement had no unique title in live 3.3.5.
     // This optional fallback grants a title only if explicitly enabled.
-    // Tofu: custom title 186 (tofu_2026_11_19_06_custom_titles.sql), not stock 173 The Light of Dawn, which achievement 4584
+    // Tofu: custom title 186, not stock 173 The Light of Dawn, which achievement 4584
     // also grants: a title shared with another achievement would be removed at login from a character that lacks 4576.
     { 4576, 186, RewardGroup::LightOfDawnFallback,  "The Lichbane" },
 
@@ -793,13 +793,10 @@ void ListRealmFirstTitleHolders(ChatHandler* handler)
         holders, printed, withoutAchievement);
 }
 
-// Tofu: login safety net (RecheckOnLogin). The core checks "reach level", "reach skill", and "complete achievement" criteria
-// only when the value changes, and a normal login does not re-check them. Worse, a character that reached level 80 or skill
-// 450 while a Realm First was still closed has that criterion saved as complete, and AchievementMgr::CanUpdateCriteria skips
-// a complete criterion, so the core never awards the achievement even after the Realm First reopens (EveryoneCanEarn). The
-// login recheck therefore reads the character's state itself and completes each Realm First it qualifies for, like the
-// one-off retroactive SQL. The raid firsts come from past boss kills, which the core cannot re-derive, so they are granted
-// from the matching 25-player kill achievement.
+// Tofu: login safety net (RecheckOnLogin). A criterion saved as complete while a Realm First was closed is skipped by
+// AchievementMgr::CanUpdateCriteria forever, so the core never awards it after the Realm First reopens (EveryoneCanEarn).
+// The recheck reads the character's state and completes each Realm First it qualifies for. Raid firsts are granted from
+// the matching 25-player kill achievement, since the core cannot re-derive past boss kills.
 uint8 constexpr REALM_FIRST_LEVEL = 80;
 uint16 constexpr REALM_FIRST_SKILL = 450;
 

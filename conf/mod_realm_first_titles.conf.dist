@@ -31,7 +31,7 @@ RealmFirstTitles.GrantRestoredBetaTitles = 1
 
 #
 #   RealmFirstTitles.GrantLightOfDawnFallback
-#       Description: Fallback title option for Realm First: Fall of the Lich King (Achievement 4576). Tofu: grants custom title 186 "the Lichbane" (needs the Tofu chartitles_dbc rows and client patch), not 173 The Light of Dawn.
+#       Description: Fallback title option for Realm First: Fall of the Lich King (Achievement 4576). Grants custom title 186 "the Lichbane" (needs its chartitles_dbc row and a client patch), not 173 The Light of Dawn.
 #       Default:     0 (Disabled)
 #                    1 (Enabled)
 #
@@ -104,7 +104,7 @@ RealmFirstTitles.PreventGMAchievements = 1
 
 #
 #   RealmFirstTitles.PreventBotAchievements
-#       Description: Tofu. Block playerbots random and addclass bots (characters on the playerbots random-bot accounts) from earning Realm First criteria, completing Realm First achievements, or holding Realm First titles. Titles a bot already holds are removed at its login and by the startup or GM audit. Altbots on real player accounts are not affected.
+#       Description: Block playerbots random and addclass bots (characters on the playerbots random-bot accounts) from earning Realm First criteria, completing Realm First achievements, or holding Realm First titles. Titles a bot already holds are removed at its login and by the startup or GM audit. Altbots on real player accounts are not affected.
 #                    A Realm First a bot already completed stays closed for the realm until its character_achievement row is deleted and the worldserver restarts.
 #       Default:     1 (Enabled)
 #                    0 (Disabled)
@@ -114,7 +114,7 @@ RealmFirstTitles.PreventBotAchievements = 1
 
 #
 #   RealmFirstTitles.AllowPlayerOptOut
-#       Description: Tofu. Let a player opt the current character out of earning new Realm First achievements with .realmfirst optout on (off opts back in, status shows it). An opted-out character cannot earn Realm First criteria or complete a Realm First, so the Realm First stays open for others. Realm Firsts it already holds, and their titles, are kept. Opting back in counts only new progress: a Realm First the character would have earned while opted out is not granted later. The choice is the player setting mod-realm-first-titles index 0 (needs EnablePlayerSettings = 1 in worldserver.conf).
+#       Description: Let a player opt the current character out of earning new Realm First achievements with .realmfirst optout on (off opts back in, status shows it). An opted-out character cannot earn Realm First criteria or complete a Realm First, so the Realm First stays open for others. Realm Firsts it already holds, and their titles, are kept. Opting back in counts only new progress: a Realm First the character would have earned while opted out is not granted later. The choice is the player setting mod-realm-first-titles index 0 (needs EnablePlayerSettings = 1 in worldserver.conf).
 #       Default:     0 (Disabled)
 #                    1 (Enabled)
 #
@@ -123,7 +123,7 @@ RealmFirstTitles.AllowPlayerOptOut = 0
 
 #
 #   RealmFirstTitles.EveryoneCanEarn
-#       Description: Tofu. Keep every Realm First achievement open forever instead of closing it for the realm at its first completion, so every character can earn each one (Level 80, its class, its race, each profession at 450, Northrend Vanguard, and the raid firsts) and gets its title. RequireCanonicalFirstHolder is ignored while this is on. PreventGMAchievements, PreventBotAchievements, and the player opt-out still apply. The core still announces each completion to the whole realm.
+#       Description: Keep every Realm First achievement open forever instead of closing it for the realm at its first completion, so every character can earn each one (Level 80, its class, its race, each profession at 450, Northrend Vanguard, and the raid firsts) and gets its title. RequireCanonicalFirstHolder is ignored while this is on. PreventGMAchievements, PreventBotAchievements, and the player opt-out still apply. The core still announces each completion to the whole realm.
 #                    Characters that already qualify are not re-checked by this key: set the AT_LOGIN_CHECK_ACHIEVS flag (0x400) on them, or use .achievement checkall <name>, and the core re-checks them at their next login.
 #       Default:     0 (Disabled)
 #                    1 (Enabled)
@@ -133,7 +133,7 @@ RealmFirstTitles.EveryoneCanEarn = 0
 
 #
 #   RealmFirstTitles.RecheckOnLogin
-#       Description: Tofu. One second after a character a person is playing logs in (a real client connection, so not altbots logged in by playerbots and not random or addclass bots), re-check its "reach level", "reach skill", and "complete achievement" criteria, (the core only checks these when the value changes). Stock achievements of those kinds that the character qualifies for are completed too. With EveryoneCanEarn = 1 it also completes every Realm First the character qualifies for from its own state: level 80 (overall, its class, its race), base skill 450 in each profession, the four reputation achievements for Northrend Vanguard, and each raid Realm First whose matching 25-player kill achievement it holds (Sartharion 625, Malygos 623, Kel'Thuzad 575, Yogg-Saron 2893, Algalon 3037, Anub'arak 3812, the Lich King 4584). This catches characters whose criterion was saved as complete while a Realm First was closed, which the core alone never awards. PreventGMAchievements, PreventBotAchievements, and the player opt-out still apply. Logs one line per recheck.
+#       Description: One second after a character a person is playing logs in (a real client connection, so not altbots logged in by playerbots and not random or addclass bots), re-check its "reach level", "reach skill", and "complete achievement" criteria, (the core only checks these when the value changes). Stock achievements of those kinds that the character qualifies for are completed too. With EveryoneCanEarn = 1 it also completes every Realm First the character qualifies for from its own state: level 80 (overall, its class, its race), base skill 450 in each profession, the four reputation achievements for Northrend Vanguard, and each raid Realm First whose matching 25-player kill achievement it holds (Sartharion 625, Malygos 623, Kel'Thuzad 575, Yogg-Saron 2893, Algalon 3037, Anub'arak 3812, the Lich King 4584). This catches characters whose criterion was saved as complete while a Realm First was closed, which the core alone never awards. PreventGMAchievements, PreventBotAchievements, and the player opt-out still apply. Logs one line per recheck.
 #       Default:     0 (Disabled)
 #                    1 (Enabled)
 #
@@ -142,7 +142,7 @@ RealmFirstTitles.RecheckOnLogin = 0
 
 #
 #   RealmFirstTitles.RevokeOnChange
-#       Description: Tofu. Remove a level 80, class, race, or profession Realm First and its title from a character that no longer qualifies for it. A profession first goes at once when the profession is unlearned (or lowered below 435, the least that reaches 450 with a racial bonus), so losing a racial bonus alone never costs it. Level, class, and race firsts are checked one second after a person logs the character in, outside .gm on, so after a race or faction change the old race first is removed and, with RecheckOnLogin = 1, the new one is granted. Raid firsts and Northrend Vanguard always stay. An opted-out character loses firsts the same way and gets no new ones. Ignored unless EveryoneCanEarn = 1.
+#       Description: Remove a level 80, class, race, or profession Realm First and its title from a character that no longer qualifies for it. A profession first goes at once when the profession is unlearned (or lowered below 435, the least that reaches 450 with a racial bonus), so losing a racial bonus alone never costs it. Level, class, and race firsts are checked one second after a person logs the character in, outside .gm on, so after a race or faction change the old race first is removed and, with RecheckOnLogin = 1, the new one is granted. Raid firsts and Northrend Vanguard always stay. An opted-out character loses firsts the same way and gets no new ones. Ignored unless EveryoneCanEarn = 1.
 #       Default:     0 (Disabled)
 #                    1 (Enabled)
 #
