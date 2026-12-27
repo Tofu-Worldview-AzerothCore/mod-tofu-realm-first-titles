@@ -11,7 +11,7 @@ Fork of [mod-realm-first-titles](https://github.com/AlsoNotMehh/mod-realm-first-
 
 ## Install
 
-Clone into `modules/` of your AzerothCore source, re-run CMake, and rebuild. Copy `conf/mod_realm_first_titles.conf.dist` to `mod_realm_first_titles.conf`.
+Clone into your AzerothCore source: `git clone https://github.com/Tofu-Worldview-AzerothCore/mod-tofu-realm-first-titles modules/mod-realm-first-titles`, re-run CMake, and rebuild. Copy `conf/mod_realm_first_titles.conf.dist` to `mod_realm_first_titles.conf`.
 
 Requires the mod-playerbots fork, and titles 184 to 186 in `chartitles_dbc` and the client.
 
