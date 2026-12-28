@@ -1,12 +1,13 @@
 # mod-realm-first-titles
 
-Fork of [mod-realm-first-titles](https://github.com/AlsoNotMehh/mod-realm-first-titles) by AlsoNotMehh, which restores the 43 Realm First titles: one-time titles for the first player on a server to reach a milestone. This fork keeps them fair on a server shared with bots.
+Fork of [mod-realm-first-titles](https://github.com/AlsoNotMehh/mod-realm-first-titles) by AlsoNotMehh, which restores the Realm First titles: one-time titles for the first player on a server to reach a milestone. This fork keeps them fair on a server shared with bots.
 
 <!-- screenshot: A Realm First announcement and the new title (docs/mod-realm-first-titles.png) -->
 
 - Random and addclass bots cannot take a Realm First from a player.
 - A player can opt a character out with `.realmfirst optout on` to leave a first for a friend.
 - Optionally every character can earn each one.
+- Optionally each one has a time limit: a fraction of the time the original Realm First took, in time played. Characters that were too slow lose theirs (`RealmFirstTitles.TimeLimitDivisor`).
 - Custom titles 184 to 186 replace three stock titles that other achievements also grant.
 
 ## Install

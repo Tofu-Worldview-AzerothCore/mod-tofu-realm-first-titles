@@ -150,6 +150,15 @@ RealmFirstTitles.RecheckOnLogin = 0
 RealmFirstTitles.RevokeOnChange = 0
 
 #
+#   RealmFirstTitles.TimeLimitDivisor
+#       Description: A Realm First counts only when the character earns it within the time of the original Realm First (November 2008 and later; the table RealmFirstTimes in src/RealmFirstTitles.cpp) divided by this number. The time is the character's time played since its first login, whatever its XP rate; for the level 80, class, and race firsts, the time it took to reach level 80. With RevokeOnChange = 1 a character that holds one it cannot have earned in time loses it with its title, at its login and, for all others, at the server start. ".realmfirst grant" ignores the limit.
+#       Default:     0 (No time limit)
+#                    3 (A third of the original time)
+#
+
+RealmFirstTitles.TimeLimitDivisor = 0
+
+#
 #   RealmFirstTitles.AuditOutputLimit
 #       Description: Maximum number of detail lines printed during GM audit commands.
 #       Default:     25

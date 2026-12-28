@@ -16,9 +16,11 @@
 #include "Opcodes.h"
 #include "Player.h"
 #include "PlayerScript.h"
+#include "PlayerSettings.h"
 #include "PlayerbotAIConfig.h"
 #include "RandomPlayerbotMgr.h"
 #include "ScriptMgr.h"
+#include "StringFormat.h"
 #include "WorldPacket.h"
 #include "WorldScript.h"
 #include "WorldSession.h"
@@ -76,7 +78,8 @@ std::array<RealmFirstTitleReward, 43> constexpr RealmFirstTitleRewards =
     { 4576, 186, RewardGroup::LightOfDawnFallback,  "The Lichbane" },
 
     // Restored Level 80 Classes, Races, and Grand Master Profession Realm First titles.
-    { 457,  85,  RewardGroup::RestoredBeta,         "The Supreme" },
+    // Tofu: the Supreme belongs to mod-forever-journal's achievement for every class's Path (60595), not to Realm First! Level 80 (457), which gives no title.
+    { 60595, 85, RewardGroup::RestoredBeta,         "The Supreme" },
     { 458,  95,  RewardGroup::RestoredBeta,         "The Nightslayer" },
     { 459,  94,  RewardGroup::RestoredBeta,         "The Dreadnaught" },
     { 460,  93,  RewardGroup::RestoredBeta,         "The Arcanist" },
@@ -116,6 +119,66 @@ std::array<RealmFirstTitleReward, 43> constexpr RealmFirstTitleRewards =
     { 1463, 123, RewardGroup::RestoredBeta,         "Hero of Northrend" },
 }};
 
+// Tofu: how long the original Realm Firsts of November 2008 took, in minutes (TimeLimitDivisor). Every one of the 43, with or without a title.
+// Level 80 and the raids are world firsts. The others are the earliest of three US realms (Nathrezim, Blackhand, and Altar of Storms), whose lists give only the day: the
+// end of that day, counted from the launch of November 13. The Ulduar, Trial of the Grand Crusader, and Lich King times count from the day the fight opened.
+// A character's setting OPT_OUT_SETTING_SOURCE holds the seconds it had played when it earned the first of place n here at index n + 1: never reorder, only append.
+struct RealmFirstTime
+{
+    uint32 AchievementId;
+    uint32 OriginalMinutes;
+    bool WorldFirst;
+};
+
+uint32 constexpr DAY = 24 * 60;
+
+std::array<RealmFirstTime, 43> constexpr RealmFirstTimes =
+{{
+    { 457,  27 * 60,           true  }, // Level 80
+    { 458,  3 * DAY,           false }, // Rogue
+    { 459,  3 * DAY,           false }, // Warrior
+    { 460,  3 * DAY,           false }, // Mage
+    { 461,  5 * DAY,           false }, // Death Knight
+    { 462,  3 * DAY,           false }, // Hunter
+    { 463,  4 * DAY,           false }, // Warlock
+    { 464,  3 * DAY,           false }, // Priest
+    { 465,  3 * DAY,           false }, // Paladin
+    { 466,  3 * DAY,           false }, // Druid
+    { 467,  4 * DAY,           false }, // Shaman
+    { 1404, 3 * DAY,           false }, // Gnome
+    { 1405, 3 * DAY,           false }, // Blood Elf
+    { 1406, 4 * DAY,           false }, // Draenei
+    { 1407, 4 * DAY,           false }, // Dwarf
+    { 1408, 4 * DAY,           false }, // Human
+    { 1409, 4 * DAY,           false }, // Night Elf
+    { 1410, 3 * DAY,           false }, // Orc
+    { 1411, 3 * DAY,           false }, // Tauren
+    { 1412, 3 * DAY,           false }, // Troll
+    { 1413, 3 * DAY,           false }, // Forsaken
+    { 1414, 3 * DAY,           false }, // Blacksmithing
+    { 1415, 3 * DAY,           false }, // Alchemy
+    { 1416, 8 * DAY,           false }, // Cooking
+    { 1417, 4 * DAY,           false }, // Enchanting
+    { 1418, 2 * DAY,           false }, // Engineering
+    { 1419, 1 * DAY,           false }, // First Aid
+    { 1420, 1 * DAY,           false }, // Fishing
+    { 1421, 1 * DAY,           false }, // Herbalism
+    { 1422, 11 * DAY,          false }, // Inscription
+    { 1423, 3 * DAY,           false }, // Jewelcrafting
+    { 1424, 8 * DAY,           false }, // Leatherworking
+    { 1425, 1 * DAY,           false }, // Mining
+    { 1426, 1 * DAY,           false }, // Skinning
+    { 1427, 9 * DAY,           false }, // Tailoring
+    { 1463, 14 * DAY,          false }, // Northrend Vanguard
+    { 456,  65 * 60 + 30,      true  }, // Sartharion: before Kel'Thuzad, whose time it has
+    { 1400, 68 * 60 + 45,      true  }, // Malygos
+    { 1402, 65 * 60 + 30,      true  }, // Kel'Thuzad
+    { 3117, 84 * DAY,          true  }, // Yogg-Saron without keepers
+    { 3259, 50 * DAY,          true  }, // Algalon
+    { 4078, 15 * DAY,          true  }, // Trial of the Grand Crusader, 50 attempts left
+    { 4576, 52 * DAY,          true  }, // the Lich King on heroic
+}};
+
 struct RealmFirstTitleSettings
 {
     bool Enabled = true;
@@ -134,6 +197,7 @@ struct RealmFirstTitleSettings
     bool EveryoneCanEarn = false;
     bool RecheckOnLogin = false;
     bool RevokeOnChange = false;
+    uint32 TimeLimitDivisor = 0;
     uint32 AuditOutputLimit = 25;
     uint32 ReportOutputLimit = 50;
 };
@@ -185,6 +249,62 @@ bool IsOptedOut(Player* player)
     return player->GetPlayerSetting(OPT_OUT_SETTING_SOURCE, OPT_OUT_SETTING_INDEX).value != 0;
 }
 
+// ---- Tofu: the time limit ----
+
+// The place of a Realm First in RealmFirstTimes, or nullopt for any other achievement.
+std::optional<uint32> TimePlaceOf(uint32 achievementId)
+{
+    for (uint32 place = 0; place < RealmFirstTimes.size(); ++place)
+        if (RealmFirstTimes[place].AchievementId == achievementId)
+            return place;
+
+    return std::nullopt;
+}
+
+// How many seconds a character may have played when it earns a Realm First; 0 while there is no limit.
+uint32 LimitSeconds(uint32 achievementId)
+{
+    std::optional<uint32> const place = TimePlaceOf(achievementId);
+    return place && Settings.TimeLimitDivisor ? RealmFirstTimes[*place].OriginalMinutes * 60 / Settings.TimeLimitDivisor : 0;
+}
+
+bool IsLevelRealmFirst(uint32 achievementId)
+{
+    return (achievementId >= 457 && achievementId <= 467) || (achievementId >= 1404 && achievementId <= 1413);
+}
+
+// Whether a character with these times is within the limit now. At level 80 the time spent there says when it got there, so the level firsts can be judged at any later login; for the others only the whole time played is known.
+bool IsInTime(uint32 achievementId, uint8 level, uint32 totalSeconds, uint32 levelSeconds)
+{
+    uint32 const limit = LimitSeconds(achievementId);
+    if (!limit)
+        return true;
+
+    uint32 const played = level >= 80 && IsLevelRealmFirst(achievementId) ? totalSeconds - std::min(totalSeconds, levelSeconds) : totalSeconds;
+    return played <= limit;
+}
+
+bool IsInTime(Player* player, uint32 achievementId)
+{
+    return IsInTime(achievementId, player->GetLevel(), player->GetTotalPlayedTime(), player->GetLevelPlayedTime());
+}
+
+// The seconds played when the character earned it, 0 when it never did under a time limit.
+uint32 EarnedAt(Player* player, uint32 place)
+{
+    return player->GetPlayerSetting(OPT_OUT_SETTING_SOURCE, place + 1).value;
+}
+
+void SetEarnedAt(Player* player, uint32 achievementId, uint32 seconds)
+{
+    std::optional<uint32> const place = TimePlaceOf(achievementId);
+    if (place && EarnedAt(player, *place) != seconds)
+        player->UpdatePlayerSetting(OPT_OUT_SETTING_SOURCE, *place + 1, seconds);
+}
+
+// .realmfirst grant runs for this character on this thread: the time limit does not count.
+thread_local Player const* GrantedByGM = nullptr;
+
 bool IsRewardEnabled(RealmFirstTitleReward const& reward)
 {
     switch (reward.Group)
@@ -221,7 +341,8 @@ bool IsRealmFirstAchievement(AchievementEntry const* achievement)
     if (achievement->flags & (ACHIEVEMENT_FLAG_REALM_FIRST_KILL | ACHIEVEMENT_FLAG_REALM_FIRST_REACH))
         return true;
 
-    return GetRewardForAchievement(achievement->ID) != nullptr;
+    // Tofu: every class's Path has a Realm First title but is none, so the gates (opt-out, time) leave it alone.
+    return achievement->ID != 60595 && GetRewardForAchievement(achievement->ID) != nullptr;
 }
 
 std::vector<RealmFirstTitleReward const*> GetActiveRewards()
@@ -897,8 +1018,8 @@ bool IsHumanPlayedCharacter(Player const* player)
 uint32 CountHeldRealmFirsts(Player const* player)
 {
     uint32 held = 0;
-    for (RealmFirstTitleReward const& reward : RealmFirstTitleRewards)
-        if (player->HasAchieved(reward.AchievementId))
+    for (RealmFirstTime const& first : RealmFirstTimes)
+        if (player->HasAchieved(first.AchievementId))
             ++held;
 
     return held;
@@ -917,8 +1038,8 @@ bool RevokesRealmFirsts()
 // racial bonus alone never costs the first.
 uint32 constexpr REALM_FIRST_SKILL_KEEP = REALM_FIRST_SKILL - 15;
 
-// Raid firsts and Northrend Vanguard rest on things that cannot be undone, so they always stay.
-bool StillQualifiesForRealmFirst(Player const* player, uint32 achievementId)
+// Whether the character still is what a level, class, race, or profession first asks for. Raid firsts and Northrend Vanguard rest on things that cannot be undone.
+bool StillFitsRealmFirst(Player const* player, uint32 achievementId)
 {
     bool const isMaxLevel = player->GetLevel() >= REALM_FIRST_LEVEL;
 
@@ -938,9 +1059,23 @@ bool StillQualifiesForRealmFirst(Player const* player, uint32 achievementId)
     return true;
 }
 
+// Earned in time: noted when it was earned, or, for one from before the limit, still provable now. What can be proven is noted, because time only goes up.
+bool WasInTime(Player* player, uint32 achievementId)
+{
+    std::optional<uint32> const place = TimePlaceOf(achievementId);
+    if (!place || !LimitSeconds(achievementId) || EarnedAt(player, *place))
+        return true;
+
+    if (!IsInTime(player, achievementId))
+        return false;
+
+    SetEarnedAt(player, achievementId, std::max<uint32>(1, player->GetTotalPlayedTime()));
+    return true;
+}
+
 // Takes the achievement, its criteria progress, and its title from an online character, in memory, in the database, and in the
 // client. The progress has to go too: a criterion still saved as complete would stop the core from awarding the first again.
-bool RevokeRealmFirst(Player* player, uint32 achievementId)
+bool RevokeRealmFirst(Player* player, uint32 achievementId, bool late = false)
 {
     AchievementMgr* achievementMgr = player->GetAchievementMgr();
     if (!achievementMgr || !achievementMgr->HasAchieved(achievementId))
@@ -967,11 +1102,18 @@ bool RevokeRealmFirst(Player* player, uint32 achievementId)
     if (RealmFirstTitleReward const* reward = GetRewardForAchievement(achievementId))
         RemoveRealmFirstTitle(player, *reward);
 
+    SetEarnedAt(player, achievementId, 0);
+
     AchievementEntry const* achievement = sAchievementStore.LookupEntry(achievementId);
     char const* name = achievement ? achievement->name[LOCALE_enUS] : "";
-    LOG_INFO("module.realmfirsttitles", "RealmFirstTitles: removed Realm First achievement {} ({}) from {} (guid {}), which no longer qualifies for it.", achievementId, name, player->GetName(), guid);
+    LOG_INFO("module.realmfirsttitles", "RealmFirstTitles: removed Realm First achievement {} ({}) from {} (guid {}), which {}.", achievementId, name, player->GetName(), guid, late ? "was not in time for it" : "no longer qualifies for it");
     if (player->GetSession())
-        ChatHandler(player->GetSession()).PSendSysMessage("You no longer hold {}", name);
+    {
+        if (late)
+            ChatHandler(player->GetSession()).PSendSysMessage("You no longer hold {}: it has to be earned within {:.4g} hours played.", name, LimitSeconds(achievementId) / 3600.0);
+        else
+            ChatHandler(player->GetSession()).PSendSysMessage("You no longer hold {}", name);
+    }
 
     return true;
 }
@@ -982,9 +1124,108 @@ void RevokeStaleRealmFirsts(Player* player)
     if (!RevokesRealmFirsts() || !player || !player->IsInWorld() || player->IsGameMaster() || !IsHumanPlayedCharacter(player))
         return;
 
-    for (RealmFirstTitleReward const& reward : RealmFirstTitleRewards)
-        if (player->HasAchieved(reward.AchievementId) && !StillQualifiesForRealmFirst(player, reward.AchievementId))
-            RevokeRealmFirst(player, reward.AchievementId);
+    for (RealmFirstTime const& first : RealmFirstTimes)
+        if (player->HasAchieved(first.AchievementId))
+        {
+            if (!StillFitsRealmFirst(player, first.AchievementId))
+                RevokeRealmFirst(player, first.AchievementId);
+            else if (!WasInTime(player, first.AchievementId))
+                RevokeRealmFirst(player, first.AchievementId, true);
+        }
+}
+
+// The same for the characters nobody logs in, at startup, when none is online: the Realm Firsts they were too late for, the note for those they can still prove, and every title of this module whose achievement they lack (the Supreme, which was Realm First! Level 80's). Only rows that change are written, so a second start writes nothing.
+void TidyOfflineCharacters()
+{
+    if (!RevokesRealmFirsts() || !Settings.TimeLimitDivisor || !Settings.AuditRepairOfflineCharacters)
+        return;
+
+    std::string watched = BuildActiveAchievementCsv();
+    for (RealmFirstTime const& first : RealmFirstTimes)
+        watched += (watched.empty() ? "" : ",") + std::to_string(first.AchievementId);
+
+    std::unordered_map<uint32, std::unordered_set<uint32>> held;
+    if (QueryResult result = CharacterDatabase.Query("SELECT `guid`, `achievement` FROM `character_achievement` WHERE `achievement` IN ({})", watched))
+        do
+            held[result->Fetch()[0].Get<uint32>()].insert(result->Fetch()[1].Get<uint32>());
+        while (result->NextRow());
+
+    std::unordered_map<uint32, PlayerSettingVector> settings;
+    if (QueryResult result = CharacterDatabase.Query("SELECT `guid`, `data` FROM `character_settings` WHERE `source` = '{}'", OPT_OUT_SETTING_SOURCE))
+        do
+            settings[result->Fetch()[0].Get<uint32>()] = PlayerSettingsStore::ParseSettingsData(result->Fetch()[1].Get<std::string>());
+        while (result->NextRow());
+
+    QueryResult characters = CharacterDatabase.Query("SELECT `guid`, `name`, `level`, `totaltime`, `leveltime`, COALESCE(`knownTitles`, ''), `chosenTitle` FROM `characters` WHERE `online` = 0");
+    if (!characters)
+        return;
+
+    uint32 removed = 0, titles = 0, touched = 0;
+    do
+    {
+        Field* fields = characters->Fetch();
+        uint32 const guid = fields[0].Get<uint32>();
+        std::string const name = fields[1].Get<std::string>();
+        uint8 const level = fields[2].Get<uint8>();
+        uint32 const total = fields[3].Get<uint32>();
+        uint32 const atLevel = fields[4].Get<uint32>();
+        std::array<uint32, 6> known = ParseKnownTitles(fields[5].Get<std::string>());
+        uint32 chosen = fields[6].Get<uint32>();
+
+        std::unordered_set<uint32>& own = held[guid];
+        std::string late;
+        bool noted = false;
+        for (uint32 place = 0; place < RealmFirstTimes.size(); ++place)
+        {
+            uint32 const id = RealmFirstTimes[place].AchievementId;
+            if (!own.contains(id))
+                continue;
+            auto const itr = settings.find(guid);
+            if (itr != settings.end() && itr->second.size() > place + 1 && itr->second[place + 1].value)
+                continue;
+            if (IsInTime(id, level, total, atLevel))
+            {
+                PlayerSettingVector& mine = settings[guid];
+                if (mine.size() < place + 2)
+                    mine.resize(place + 2);
+                mine[place + 1].value = std::max<uint32>(1, total);
+                noted = true;
+                continue;
+            }
+            own.erase(id);
+            ++removed;
+            late += (late.empty() ? "" : ",") + std::to_string(id);
+        }
+
+        uint32 lost = 0;
+        for (RealmFirstTitleReward const* reward : GetActiveRewards())
+            if (!own.contains(reward->AchievementId))
+                if (CharTitlesEntry const* title = sCharTitlesStore.LookupEntry(reward->TitleId))
+                    if (RemoveKnownTitle(known, title))
+                    {
+                        ++lost;
+                        if (chosen == title->bit_index)
+                            chosen = 0;
+                    }
+        titles += lost;
+
+        if (late.empty() && !noted && !lost)
+            continue;
+
+        ++touched;
+        CharacterDatabaseTransaction trans = CharacterDatabase.BeginTransaction();
+        if (!late.empty())
+            trans->Append("DELETE FROM `character_achievement` WHERE `guid` = {} AND `achievement` IN ({})", guid, late);
+        if (lost)
+            trans->Append("UPDATE `characters` SET `knownTitles` = '{}', `chosenTitle` = {} WHERE `guid` = {}", KnownTitlesToString(known), chosen, guid);
+        if (noted)
+            trans->Append(PlayerSettingsStore::PrepareReplaceStatement(guid, OPT_OUT_SETTING_SOURCE, settings[guid]));
+        CharacterDatabase.DirectCommitTransaction(trans);
+        if (!late.empty() || lost)
+            LOG_INFO("module.realmfirsttitles", "RealmFirstTitles: {} (guid {}) was not in time for Realm First achievement(s) {}; {} title(s) removed.", name, guid, late.empty() ? "-" : late, lost);
+    } while (characters->NextRow());
+
+    LOG_INFO("module.realmfirsttitles", "RealmFirstTitles: time limit check of offline characters: {} changed, {} Realm First achievement(s) and {} title(s) removed.", touched, removed, titles);
 }
 
 void RecheckRealmFirstsAtLogin(Player* player)
@@ -1067,6 +1308,7 @@ void LoadRealmFirstTitleConfig()
     Settings.EveryoneCanEarn = sConfigMgr->GetOption<bool>("RealmFirstTitles.EveryoneCanEarn", false);
     Settings.RecheckOnLogin = sConfigMgr->GetOption<bool>("RealmFirstTitles.RecheckOnLogin", false);
     Settings.RevokeOnChange = sConfigMgr->GetOption<bool>("RealmFirstTitles.RevokeOnChange", false);
+    Settings.TimeLimitDivisor = sConfigMgr->GetOption<uint32>("RealmFirstTitles.TimeLimitDivisor", 0);
     Settings.AuditOutputLimit = sConfigMgr->GetOption<uint32>("RealmFirstTitles.AuditOutputLimit", 25);
     Settings.ReportOutputLimit = sConfigMgr->GetOption<uint32>("RealmFirstTitles.ReportOutputLimit", 50);
 
@@ -1080,7 +1322,7 @@ void LoadRealmFirstTitleConfig()
     if (Settings.RevokeOnChange && !Settings.EveryoneCanEarn)
         LOG_WARN("module.realmfirsttitles", "RealmFirstTitles: RevokeOnChange = 1 is ignored because EveryoneCanEarn = 0.");
 
-    LOG_INFO("module.realmfirsttitles", "RealmFirstTitles: {}. BlizzlikeRaid={}, RestoredBeta={}, LightOfDawnFallback={}, CanonicalOnly={}, LoginSync={}, StartupRepair={}, OfflineRepair={}, PreventGMs={}, PreventBots={}, PlayerOptOut={}, EveryoneCanEarn={}, RecheckOnLogin={}, RevokeOnChange={}.",
+    LOG_INFO("module.realmfirsttitles", "RealmFirstTitles: {}. BlizzlikeRaid={}, RestoredBeta={}, LightOfDawnFallback={}, CanonicalOnly={}, LoginSync={}, StartupRepair={}, OfflineRepair={}, PreventGMs={}, PreventBots={}, PlayerOptOut={}, EveryoneCanEarn={}, RecheckOnLogin={}, RevokeOnChange={}, TimeLimitDivisor={}.",
         Settings.Enabled ? "enabled" : "disabled",
         Settings.GrantBlizzlikeRaidTitles ? "on" : "off",
         Settings.GrantRestoredBetaTitles ? "on" : "off",
@@ -1094,7 +1336,8 @@ void LoadRealmFirstTitleConfig()
         Settings.AllowPlayerOptOut ? "on" : "off",
         Settings.EveryoneCanEarn ? "on" : "off",
         Settings.RecheckOnLogin ? "on" : "off",
-        RevokesRealmFirsts() ? "on" : "off");
+        RevokesRealmFirsts() ? "on" : "off",
+        Settings.TimeLimitDivisor);
 }
 }
 
@@ -1118,6 +1361,8 @@ public:
 
         if (!Settings.Enabled || !Settings.RepairOnStartup)
             return;
+
+        TidyOfflineCharacters(); // first, so the repair below gives no title back
 
         AuditStats stats = AuditRealmFirstTitles(nullptr, true);
         LOG_INFO("module.realmfirsttitles",
@@ -1209,6 +1454,10 @@ public:
         if (achievement->ID == NORTHREND_VANGUARD && !IsNorthrendVanguard(player))
             return false;
 
+        // Tofu: before the opt-out, and without a log line, because the login recheck asks for each one at every login.
+        if (GrantedByGM != player && !IsInTime(player, achievement->ID))
+            return false;
+
         if (IsOptedOut(player))
         {
             LOG_INFO("module.realmfirsttitles", "Prevented opted-out character {} from completing Realm First achievement {} ({}).",
@@ -1238,13 +1487,16 @@ public:
         if (IsOptedOut(player))
             return false;
 
-        return true;
+        return IsInTime(player, achievement->ID);
     }
 
     void OnPlayerAchievementComplete(Player* player, AchievementEntry const* achievement) override
     {
         if (!achievement)
             return;
+
+        if (LimitSeconds(achievement->ID))
+            SetEarnedAt(player, achievement->ID, std::max<uint32>(1, player->GetTotalPlayedTime()));
 
         if (RealmFirstTitleReward const* reward = GetRewardForAchievement(achievement->ID))
             EnsureRealmFirstTitle(player, *reward, true);
@@ -1384,14 +1636,23 @@ public:
         }
 
         RealmFirstTitleReward const* reward = GetRewardForAchievement(achievementId);
-        if (!reward)
+        if (!reward && !TimePlaceOf(achievementId))
         {
             handler->PSendSysMessage("Achievement ID {} has no configured realm first title reward.", achievementId);
             return false;
         }
 
+        // Tofu: a GM's grant is not held to the time limit, and is noted as earned, so no later check takes it away.
+        GrantedByGM = target;
         if (!target->HasAchieved(achievementId))
             target->CompletedAchievement(achievement);
+        GrantedByGM = nullptr;
+
+        if (!reward) // Realm First! Level 80 gives no title
+        {
+            handler->PSendSysMessage("{} {} achievement {} ({}).", target->GetName(), target->HasAchieved(achievementId) ? "has" : "did not get", achievementId, achievement->name[LOCALE_enUS]);
+            return true;
+        }
 
         CharTitlesEntry const* title = sCharTitlesStore.LookupEntry(reward->TitleId);
         if (title)
@@ -1446,6 +1707,15 @@ uint32 RealmFirstTitles::TitleForAchievement(uint32 achievementId)
 {
     RealmFirstTitleReward const* reward = GetRewardForAchievement(achievementId);
     return reward ? reward->TitleId : 0;
+}
+
+std::optional<RealmFirstTitles::TimeLimit> RealmFirstTitles::TimeLimitOf(uint32 achievementId)
+{
+    std::optional<uint32> const place = TimePlaceOf(achievementId);
+    if (!Settings.Enabled || !place || !Settings.TimeLimitDivisor)
+        return std::nullopt;
+
+    return TimeLimit{ RealmFirstTimes[*place].OriginalMinutes, LimitSeconds(achievementId), RealmFirstTimes[*place].WorldFirst };
 }
 
 void Addmod_realm_first_titlesScripts()
