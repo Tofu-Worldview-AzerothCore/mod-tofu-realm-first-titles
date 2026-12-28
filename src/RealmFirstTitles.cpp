@@ -1219,7 +1219,8 @@ void TidyOfflineCharacters()
         if (lost)
             trans->Append("UPDATE `characters` SET `knownTitles` = '{}', `chosenTitle` = {} WHERE `guid` = {}", KnownTitlesToString(known), chosen, guid);
         if (noted)
-            trans->Append(PlayerSettingsStore::PrepareReplaceStatement(guid, OPT_OUT_SETTING_SOURCE, settings[guid]));
+            // Plain SQL, not PlayerSettingsStore::PrepareReplaceStatement: that statement is prepared on the async connections only, and a direct commit with it aborts the server.
+            trans->Append("REPLACE INTO `character_settings` (`guid`, `source`, `data`) VALUES ({}, '{}', '{}')", guid, OPT_OUT_SETTING_SOURCE, PlayerSettingsStore::SerializeSettingsData(settings[guid]));
         CharacterDatabase.DirectCommitTransaction(trans);
         if (!late.empty() || lost)
             LOG_INFO("module.realmfirsttitles", "RealmFirstTitles: {} (guid {}) was not in time for Realm First achievement(s) {}; {} title(s) removed.", name, guid, late.empty() ? "-" : late, lost);
