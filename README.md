@@ -7,7 +7,7 @@ Fork of [mod-realm-first-titles](https://github.com/AlsoNotMehh/mod-realm-first-
 - Random and addclass bots cannot take a Realm First from a player.
 - A player can opt a character out with `.realmfirst optout on` to leave a first for a friend.
 - Optionally every character can earn each one.
-- Optionally each one has a time limit: a fraction of the time the original Realm First took, in time played. Characters that were too slow lose theirs (`RealmFirstTitles.TimeLimitDivisor`).
+- Optionally each one has a time limit, in hours played, with a shorter one for death knights. Characters that were too slow lose theirs (`RealmFirstTitles.TimeLimit.*`), and the Journal's Sync shares one earned in time with the account's other characters that have done the same.
 - Custom titles 184 to 186 replace three stock titles that other achievements also grant.
 
 ## Install

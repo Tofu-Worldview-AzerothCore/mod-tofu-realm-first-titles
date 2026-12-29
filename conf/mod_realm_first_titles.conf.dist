@@ -142,7 +142,7 @@ RealmFirstTitles.RecheckOnLogin = 0
 
 #
 #   RealmFirstTitles.RevokeOnChange
-#       Description: Remove a level 80, class, race, or profession Realm First and its title from a character that no longer qualifies for it. A profession first goes at once when the profession is unlearned (or lowered below 435, the least that reaches 450 with a racial bonus), so losing a racial bonus alone never costs it. Level, class, and race firsts are checked one second after a person logs the character in, outside .gm on, so after a race or faction change the old race first is removed and, with RecheckOnLogin = 1, the new one is granted. Raid firsts and Northrend Vanguard always stay. An opted-out character loses firsts the same way and gets no new ones. Ignored unless EveryoneCanEarn = 1.
+#       Description: Remove a level 80, class, race, or profession Realm First and its title from a character that no longer qualifies for it. A profession first goes at once when the profession is unlearned (or lowered below 435, the least that reaches 450 with a racial bonus), so losing a racial bonus alone never costs it. Level, class, and race firsts are checked one second after a person logs the character in, outside .gm on, so after a race or faction change the old race first is removed and, with RecheckOnLogin = 1, the new one is granted. Raid firsts and Northrend Vanguard stay, unless they were not in time (TimeLimit). An opted-out character loses firsts the same way and gets no new ones. Ignored unless EveryoneCanEarn = 1.
 #       Default:     0 (Disabled)
 #                    1 (Enabled)
 #
@@ -150,13 +150,23 @@ RealmFirstTitles.RecheckOnLogin = 0
 RealmFirstTitles.RevokeOnChange = 0
 
 #
-#   RealmFirstTitles.TimeLimitDivisor
-#       Description: A Realm First counts only when the character earns it within the time of the original Realm First (November 2008 and later; the table RealmFirstTimes in src/RealmFirstTitles.cpp) divided by this number. The time is the character's time played since its first login, whatever its XP rate; for the level 80, class, and race firsts, the time it took to reach level 80. With RevokeOnChange = 1 a character that holds one it cannot have earned in time loses it with its title, at its login and, for all others, at the server start. ".realmfirst grant" ignores the limit.
+#   RealmFirstTitles.TimeLimit.*
+#       Description: The most hours a character may have played (since its first login, whatever its XP rate) when it earns a Realm First. Level: reaching level 80, for the level 80, class, and race firsts. Crafting: 450 skill in Alchemy, Blacksmithing, Enchanting, Engineering, Inscription, Jewelcrafting, Leatherworking, or Tailoring. Gathering: 450 skill in Herbalism, Mining, Skinning, Fishing, Cooking, or First Aid. Tier7: Sartharion, Malygos, and Kel'Thuzad. Ulduar: Yogg-Saron without keepers, and Algalon. GrandCrusader, LichKing, and NorthrendVanguard: that one first. The DeathKnight keys are for death knights, which start at level 55.
+#                    A raised limit counts for characters that were too slow for the old one: they get the first at their next login (RecheckOnLogin = 1). A lowered one takes firsts back with their titles (RevokeOnChange = 1), at the character's login and, for all others, at the server start (RepairOnStartup = 1). ".realmfirst grant" ignores the limits, and the Journal's Sync gives a first earned in time to the account's other characters that have done the same.
 #       Default:     0 (No time limit)
-#                    3 (A third of the original time)
 #
 
-RealmFirstTitles.TimeLimitDivisor = 0
+RealmFirstTitles.TimeLimit.Level = 0
+RealmFirstTitles.TimeLimit.Level.DeathKnight = 0
+RealmFirstTitles.TimeLimit.Crafting = 0
+RealmFirstTitles.TimeLimit.Crafting.DeathKnight = 0
+RealmFirstTitles.TimeLimit.Gathering = 0
+RealmFirstTitles.TimeLimit.Gathering.DeathKnight = 0
+RealmFirstTitles.TimeLimit.Tier7 = 0
+RealmFirstTitles.TimeLimit.Ulduar = 0
+RealmFirstTitles.TimeLimit.GrandCrusader = 0
+RealmFirstTitles.TimeLimit.LichKing = 0
+RealmFirstTitles.TimeLimit.NorthrendVanguard = 0
 
 #
 #   RealmFirstTitles.AuditOutputLimit
