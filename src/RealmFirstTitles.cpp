@@ -683,7 +683,7 @@ std::string KnownTitlesToString(std::array<uint32, 6> const& knownTitles)
     return stream.str();
 }
 
-bool UpdateOfflineTitle(ObjectGuid::LowType guid, std::string const& knownTitlesText, CharTitlesEntry const* title, bool shouldHaveTitle)
+bool UpdateOfflineTitle(ObjectGuid::LowType guid, std::string& knownTitlesText, CharTitlesEntry const* title, bool shouldHaveTitle)
 {
     if (!Settings.AuditRepairOfflineCharacters || !title)
         return false;
@@ -707,6 +707,7 @@ bool UpdateOfflineTitle(ObjectGuid::LowType guid, std::string const& knownTitles
             updatedTitles, title->bit_index, guid);
     }
 
+    knownTitlesText = updatedTitles;
     return true;
 }
 
@@ -766,6 +767,9 @@ AuditStats AuditRealmFirstTitles(ChatHandler* handler, bool repair)
     if (!result)
         return stats;
 
+    // One running value per character: the writes are async, so every row after the first repair must build on it.
+    std::unordered_map<ObjectGuid::LowType, std::string> titlesByGuid;
+
     do
     {
         Field* fields = result->Fetch();
@@ -773,7 +777,7 @@ AuditStats AuditRealmFirstTitles(ChatHandler* handler, bool repair)
         std::string const name = fields[1].Get<std::string>();
         uint32 const achievementId = fields[2].Get<uint32>();
         uint32 const date = fields[3].Get<uint32>();
-        std::string const knownTitlesText = fields[4].Get<std::string>();
+        std::string& knownTitlesText = titlesByGuid.try_emplace(guid, fields[4].Get<std::string>()).first->second;
         bool const online = fields[5].Get<uint8>() != 0;
         bool const excludedBot = IsExcludedBotAccount(fields[6].Get<uint32>());
 
